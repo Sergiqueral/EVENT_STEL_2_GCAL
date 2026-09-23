@@ -210,20 +210,25 @@ function onChangeCalendarClick(e) {
  */
 function onManualReconCardClick(e) {
   try {
-    var res = SyncEngine.runFullReconciliation(30, 90);
+    // Para evitar el límite estricto de 30 segundos de la UI de Google Calendar,
+    // lanzamos la carga masiva en segundo plano con hasta 6 minutos de tiempo de ejecución.
+    ScriptApp.newTrigger("runOneTimeReconciliation")
+      .timeBased()
+      .after(500)
+      .create();
+
     var msg =
-      "🎉 Agenda al día: " +
-      res.created +
-      " añadidos, " +
-      res.updated +
-      " actualizados, " +
-      res.unmodified +
-      " ya existentes.";
+      "⏳ Carga masiva iniciada en segundo plano (300+ eventos).\n" +
+      "Se procesará en 1-2 minutos sin congelar la pantalla. En breve verás los eventos en tu Google Calendar.";
 
     var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
     return CardService.newActionResponseBuilder()
       .setNavigation(nav)
-      .setNotification(CardService.newNotification().setText(msg))
+      .setNotification(
+        CardService.newNotification().setText(
+          "⏳ Carga masiva iniciada en segundo plano...",
+        ),
+      )
       .build();
   } catch (err) {
     var errMsg = "❌ Error: " + err.message;

@@ -7,13 +7,19 @@ var GoogleCalendarClient = (function () {
   "use strict";
 
   var TAG = "GoogleCalendarClient";
+  var cachedCalendar = null;
+  var cachedCalendarId = null;
 
   /**
-   * Obtiene la instancia del calendario de Google configurado.
+   * Obtiene la instancia del calendario de Google configurado (con caché en memoria).
    * @returns {GoogleAppsScript.Calendar.Calendar}
    */
   function getCalendar() {
     var calendarId = Config.getGoogleCalendarId();
+    if (cachedCalendar && cachedCalendarId === calendarId) {
+      return cachedCalendar;
+    }
+
     var cal = CalendarApp.getCalendarById(calendarId);
     if (!cal) {
       AppLogger.error(
@@ -25,6 +31,8 @@ var GoogleCalendarClient = (function () {
           calendarId,
       );
     }
+    cachedCalendar = cal;
+    cachedCalendarId = calendarId;
     return cal;
   }
 
@@ -76,7 +84,7 @@ var GoogleCalendarClient = (function () {
       );
     }
 
-    AppLogger.info(
+    AppLogger.debug(
       TAG,
       'Evento creado en Google Calendar: "' +
         mapped.title +
@@ -103,7 +111,7 @@ var GoogleCalendarClient = (function () {
       googleEvent.setTime(mapped.startDate, mapped.endDate);
     }
 
-    AppLogger.info(
+    AppLogger.debug(
       TAG,
       'Evento actualizado en Google Calendar: "' +
         mapped.title +
@@ -121,7 +129,7 @@ var GoogleCalendarClient = (function () {
   function deleteEvent(googleEvent, stelId) {
     var title = googleEvent.getTitle();
     googleEvent.deleteEvent();
-    AppLogger.info(
+    AppLogger.debug(
       TAG,
       'Evento eliminado de Google Calendar: "' +
         title +

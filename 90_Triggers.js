@@ -40,6 +40,41 @@ function runScheduledReconciliation() {
 }
 
 /**
+ * Tarea en segundo plano para carga masiva lanzada desde la interfaz de usuario.
+ * Dispone de hasta 6 minutos de tiempo de ejecución (evitando el límite de 30s del Add-on).
+ */
+function runOneTimeReconciliation() {
+  AppLogger.info("Trigger", "Iniciando carga masiva en segundo plano...");
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "runOneTimeReconciliation") {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+  } catch (cleanErr) {
+    AppLogger.warn(
+      "Trigger",
+      "Aviso al limpiar trigger temporal: " + cleanErr.message,
+    );
+  }
+
+  try {
+    var res = SyncEngine.runFullReconciliation(30, 90);
+    AppLogger.info(
+      "Trigger",
+      "Carga masiva en segundo plano finalizada con éxito.",
+      res,
+    );
+  } catch (err) {
+    AppLogger.error(
+      "Trigger",
+      "Fallo en carga masiva en segundo plano: " + err.message,
+    );
+  }
+}
+
+/**
  * Ejecución manual interactiva desde el editor de Apps Script.
  */
 function runManualSync() {

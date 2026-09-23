@@ -207,9 +207,25 @@ var SyncEngine = (function () {
       unmodified: 0,
     };
 
+    var startTimeMs = Date.now();
+    var maxBudgetMs = 270000; // 4.5 minutos para evitar timeout en Google Apps Script
+
     // 1. Crear o actualizar eventos vigentes de STEL
-    stelEvents.forEach(function (stelEvent) {
-      if (stelEvent.deleted) return;
+    for (var sIdx = 0; sIdx < stelEvents.length; sIdx++) {
+      if (Date.now() - startTimeMs > maxBudgetMs) {
+        AppLogger.warn(
+          TAG,
+          "Límite de tiempo preventivo alcanzado durante carga masiva (" +
+            sIdx +
+            "/" +
+            stelEvents.length +
+            "). El progreso se ha guardado.",
+        );
+        break;
+      }
+
+      var stelEvent = stelEvents[sIdx];
+      if (stelEvent.deleted) continue;
 
       var mapped = EventMapper.toGoogleFormat(stelEvent);
       activeStelIds[mapped.stelId] = true;
@@ -226,7 +242,7 @@ var SyncEngine = (function () {
         GoogleCalendarClient.createEvent(mapped);
         metrics.created++;
       }
-    });
+    }
 
     // 2. Eliminar eventos huérfanos en Google que fueron borrados en STEL
     Object.keys(googleEventsByStelId).forEach(function (stelId) {
