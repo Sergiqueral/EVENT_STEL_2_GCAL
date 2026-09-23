@@ -55,7 +55,10 @@ function runManualSync() {
  * (ventana activa: últimos 14 días y próximos 60 días).
  */
 function cargarTodaLaAgenda() {
-  AppLogger.info("Manual", "Iniciando volcado completo de la agenda STEL a Google...");
+  AppLogger.info(
+    "Manual",
+    "Iniciando volcado completo de la agenda STEL a Google...",
+  );
   var res = SyncEngine.runFullReconciliation(14, 60);
   Logger.log("==================================================");
   Logger.log("🎉 CARGA DE AGENDA COMPLETADA:");
