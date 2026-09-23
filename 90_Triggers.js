@@ -136,5 +136,7 @@ function guardarMiConfiguracion() {
   var googleCalendarId = "squeral@serveix.me";
 
   setupInitialConfiguration(apiKey, stelCalendarId, googleCalendarId);
-  Logger.log("🎉 Listo. Ahora puedes ejecutar 'runManualSync' o 'installSyncTriggers'.");
+  Logger.log(
+    "🎉 Listo. Ahora puedes ejecutar 'runManualSync' o 'installSyncTriggers'.",
+  );
 }
