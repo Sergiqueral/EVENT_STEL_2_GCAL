@@ -120,3 +120,21 @@ function setupInitialConfiguration(apiKey, stelCalendarId, googleCalendarId) {
   Logger.log("STEL_CALENDAR_ID: " + stelCalendarId);
   Logger.log("GOOGLE_CALENDAR_ID: " + googleCalendarId);
 }
+
+/**
+ * Función lista para ejecutar con un clic. Guarda tus credenciales en ScriptProperties.
+ * Elige el ID del calendario de STEL que deseas sincronizar con 'squeral@serveix.me':
+ *  - 123378 -> "SERVEIX"
+ *  - 123377 -> "Serio Queral Tolós"
+ *  - 123306 -> "Personal"
+ *  - 152338 -> "Andrea Bonastre Vilas"
+ *  - 152788 -> "Imrane Ben Aicha"
+ */
+function guardarMiConfiguracion() {
+  var apiKey = "xS801JxNqMtiIJSOHwQarUfiw31ZU3o3j970S8TO";
+  var stelCalendarId = 123378; // 👈 Modifica aquí si prefieres otro (ej. 123306 o 123377)
+  var googleCalendarId = "squeral@serveix.me";
+
+  setupInitialConfiguration(apiKey, stelCalendarId, googleCalendarId);
+  Logger.log("🎉 Listo. Ahora puedes ejecutar 'runManualSync' o 'installSyncTriggers'.");
+}

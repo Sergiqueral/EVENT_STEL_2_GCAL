@@ -7,7 +7,7 @@
  * Función interactiva para descubrir y listar todos los calendarios disponibles.
  * Ejecuta esta función desde el editor de Google Apps Script y consulta los registros ("Logs").
  */
-function discoverCalendars() {
+function discoverCalendars(optionalApiKey) {
   Logger.log("=====================================================");
   Logger.log("🔍 INICIANDO DESCUBRIMIENTO DE CALENDARIOS");
   Logger.log("=====================================================");
@@ -34,11 +34,15 @@ function discoverCalendars() {
   // 2. Calendarios de STEL Order
   Logger.log("\n📅 [STEL ORDER] Calendarios disponibles en tu cuenta:");
   try {
-    var stelApiKey = "";
-    try {
-      stelApiKey = Config.getStelApiKey();
-    } catch (e) {
-      // Ignorar si aún no está configurado
+    var stelApiKey = optionalApiKey || "";
+    if (!stelApiKey) {
+      try {
+        stelApiKey = Config.getStelApiKey();
+      } catch (e) {
+        // Ignorar si aún no está configurado
+      }
+    } else {
+      Config.setInitialConfig(stelApiKey, 0, "primary");
     }
 
     if (!stelApiKey) {
@@ -46,7 +50,10 @@ function discoverCalendars() {
         "   ⚠️ Para listar los calendarios de STEL Order, primero debes configurar STEL_APIKEY.",
       );
       Logger.log(
-        '      Puedes configurarla ejecutando: Config.setInitialConfig("TU_APIKEY", 0, "primary")',
+        '      Puedes pasarla como argumento: discoverCalendars("TU_APIKEY")',
+      );
+      Logger.log(
+        '      O ejecutar primero: setupInitialConfiguration("TU_APIKEY", 0, "primary")',
       );
     } else {
       var stelCals = StelOrderClient.getAllCalendars();
