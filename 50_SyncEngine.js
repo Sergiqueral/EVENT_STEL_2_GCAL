@@ -38,21 +38,13 @@ var SyncEngine = (function () {
     var calendarId = Config.getStelCalendarId();
     var lastSyncUtc = Config.getLastSyncUtc();
 
-    // Si es la primera vez que corre, retrocede N horas por defecto
+    // Si es la primera vez que corre (o se cambió de calendario), realizamos una carga completa inicial
     if (!lastSyncUtc) {
-      var fallback = new Date();
-      fallback.setHours(
-        fallback.getHours() - Config.DEFAULTS.DELTA_FALLBACK_HOURS,
-      );
-      lastSyncUtc = toStelIsoString(fallback);
       AppLogger.info(
         TAG,
-        "Primera sincronización detectada. Iniciando desde hace " +
-          Config.DEFAULTS.DELTA_FALLBACK_HOURS +
-          "h (" +
-          lastSyncUtc +
-          ")",
+        "Primera sincronización detectada. Realizando carga inicial de la agenda (últimos 14 días y próximos 60 días)...",
       );
+      return runFullReconciliation(14, 60);
     }
 
     var executionStartUtc = toStelIsoString(new Date());

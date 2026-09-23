@@ -41,26 +41,26 @@ function buildSyncCard(feedbackMessage) {
     section.addWidget(CardService.newTextParagraph().setText(feedbackMessage));
   }
 
-  // Botón Principal: Sincronización Incremental
-  var syncAction = CardService.newAction().setFunctionName(
-    "onManualSyncCardClick",
-  );
-  var syncButton = CardService.newTextButton()
-    .setText("🔄 Sincronizar Ahora (Delta)")
-    .setOnClickAction(syncAction)
-    .setTextButtonStyle(CardService.TextButtonStyle.FILLED);
-
-  // Botón Secundario: Reconciliación de Borrados
-  var reconAction = CardService.newAction().setFunctionName(
+  // Botón Principal: Cargar/Volcar toda la agenda
+  var loadAction = CardService.newAction().setFunctionName(
     "onManualReconCardClick",
   );
-  var reconButton = CardService.newTextButton()
-    .setText("🧹 Reconciliar Borrados")
-    .setOnClickAction(reconAction);
+  var loadButton = CardService.newTextButton()
+    .setText("📥 Cargar Toda la Agenda (60 días)")
+    .setOnClickAction(loadAction)
+    .setTextButtonStyle(CardService.TextButtonStyle.FILLED);
+
+  // Botón Secundario: Sincronización Incremental rápida (últimos minutos)
+  var deltaAction = CardService.newAction().setFunctionName(
+    "onManualSyncCardClick",
+  );
+  var deltaButton = CardService.newTextButton()
+    .setText("⚡ Sincronizar Cambios Recientes")
+    .setOnClickAction(deltaAction);
 
   var buttonSet = CardService.newButtonSet();
-  buttonSet.addButton(syncButton);
-  buttonSet.addButton(reconButton);
+  buttonSet.addButton(loadButton);
+  buttonSet.addButton(deltaButton);
 
   section.addWidget(buttonSet);
   card.addSection(section);
@@ -69,21 +69,19 @@ function buildSyncCard(feedbackMessage) {
 }
 
 /**
- * Manejador del botón "Sincronizar Ahora" en la barra lateral de Google Calendar.
+ * Manejador del botón "Sincronizar Cambios Recientes" en la barra lateral.
  */
 function onManualSyncCardClick(e) {
   try {
     var res = SyncEngine.runDeltaSync();
     var msg =
-      "✅ Delta: " +
-      res.created +
-      " creados, " +
-      res.updated +
-      " actualizados, " +
-      res.deleted +
-      " eliminados, " +
-      res.skipped +
-      " sin cambios.";
+      "⚡ Cambios recientes: " +
+      (res.created || 0) +
+      " nuevos, " +
+      (res.updated || 0) +
+      " modificados, " +
+      (res.deleted || 0) +
+      " borrados.";
 
     var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
     return CardService.newActionResponseBuilder()
@@ -101,19 +99,19 @@ function onManualSyncCardClick(e) {
 }
 
 /**
- * Manejador del botón "Reconciliar Borrados" en la barra lateral.
+ * Manejador del botón "Cargar Toda la Agenda" en la barra lateral de Google Calendar.
  */
 function onManualReconCardClick(e) {
   try {
-    var res = SyncEngine.runFullReconciliation(7, 30);
+    var res = SyncEngine.runFullReconciliation(14, 60);
     var msg =
-      "✅ Reconciliación: " +
+      "🎉 Agenda al día: " +
       res.created +
-      " creados, " +
+      " añadidos, " +
       res.updated +
       " actualizados, " +
-      res.deleted +
-      " eliminados.";
+      res.unmodified +
+      " ya existentes.";
 
     var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
     return CardService.newActionResponseBuilder()

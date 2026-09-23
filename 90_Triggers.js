@@ -51,6 +51,23 @@ function runManualSync() {
 }
 
 /**
+ * Carga e importa TODOS los eventos programados en la agenda de STEL Order
+ * (ventana activa: últimos 14 días y próximos 60 días).
+ */
+function cargarTodaLaAgenda() {
+  AppLogger.info("Manual", "Iniciando volcado completo de la agenda STEL a Google...");
+  var res = SyncEngine.runFullReconciliation(14, 60);
+  Logger.log("==================================================");
+  Logger.log("🎉 CARGA DE AGENDA COMPLETADA:");
+  Logger.log("Eventos en STEL Order: " + res.stelTotal);
+  Logger.log("Eventos Creados en Google: " + res.created);
+  Logger.log("Eventos Actualizados: " + res.updated);
+  Logger.log("Eventos Sin Cambios: " + res.unmodified);
+  Logger.log("Eventos Eliminados: " + res.deleted);
+  Logger.log("==================================================");
+}
+
+/**
  * Instala automáticamente los disparadores temporales recomendados:
  * - Delta Sync cada 5 minutos.
  * - Reconciliación completa cada medianoche (01:00 - 02:00).
