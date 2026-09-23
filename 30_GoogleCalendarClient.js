@@ -131,11 +131,20 @@ var GoogleCalendarClient = (function () {
     );
   }
 
+  /**
+   * Obtiene todos los calendarios disponibles en la cuenta de Google del usuario.
+   * @returns {Array<GoogleAppsScript.Calendar.Calendar>}
+   */
+  function getAllCalendars() {
+    return CalendarApp.getAllCalendars();
+  }
+
   return {
     getCalendar: getCalendar,
     getEventsInWindow: getEventsInWindow,
     createEvent: createEvent,
     updateEvent: updateEvent,
     deleteEvent: deleteEvent,
+    getAllCalendars: getAllCalendars,
   };
 })();

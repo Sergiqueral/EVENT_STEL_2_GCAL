@@ -1,0 +1,174 @@
+/**
+ * @fileoverview Google Workspace Add-on y Web App para Google Calendar.
+ * Proporciona un botón visual nativo en la barra lateral de Google Calendar (CardService)
+ * y una interfaz Web App ligera para ejecutar la sincronización manual sin tocar código.
+ */
+
+/**
+ * Punto de entrada oficial de Google Workspace Add-on cuando se abre el panel lateral en Google Calendar.
+ * @param {Object} e Evento de contexto
+ * @returns {GoogleAppsScript.Card_Service.Card}
+ */
+function onCalendarHomepage(e) {
+  return buildSyncCard(null);
+}
+
+/**
+ * Construye la tarjeta interactiva de CardService.
+ * @param {string|null} feedbackMessage Mensaje de resultado de la última acción
+ * @returns {GoogleAppsScript.Card_Service.Card}
+ */
+function buildSyncCard(feedbackMessage) {
+  var lastSync = Config.getLastSyncUtc() || 'Aún no ejecutado';
+  var card = CardService.newCardBuilder();
+
+  card.setHeader(
+    CardService.newCardHeader()
+      .setTitle('STEL Order Sync')
+      .setSubtitle('Sincronizador Oficial de Calendario')
+  );
+
+  var section = CardService.newCardSection();
+  section.setHeader('Estado del Servicio');
+
+  section.addWidget(
+    CardService.newKeyValue()
+      .setTopLabel('Última Sincronización (UTC)')
+      .setContent(lastSync)
+  );
+
+  if (feedbackMessage) {
+    section.addWidget(
+      CardService.newTextParagraph()
+        .setText(feedbackMessage)
+    );
+  }
+
+  // Botón Principal: Sincronización Incremental
+  var syncAction = CardService.newAction().setFunctionName('onManualSyncCardClick');
+  var syncButton = CardService.newTextButton()
+    .setText('🔄 Sincronizar Ahora (Delta)')
+    .setOnClickAction(syncAction)
+    .setTextButtonStyle(CardService.TextButtonStyle.FILLED);
+
+  // Botón Secundario: Reconciliación de Borrados
+  var reconAction = CardService.newAction().setFunctionName('onManualReconCardClick');
+  var reconButton = CardService.newTextButton()
+    .setText('🧹 Reconciliar Borrados')
+    .setOnClickAction(reconAction);
+
+  var buttonSet = CardService.newButtonSet();
+  buttonSet.addButton(syncButton);
+  buttonSet.addButton(reconButton);
+
+  section.addWidget(buttonSet);
+  card.addSection(section);
+
+  return card.build();
+}
+
+/**
+ * Manejador del botón "Sincronizar Ahora" en la barra lateral de Google Calendar.
+ */
+function onManualSyncCardClick(e) {
+  try {
+    var res = SyncEngine.runDeltaSync();
+    var msg = '✅ Delta: ' + res.created + ' creados, ' + res.updated + ' actualizados, ' + res.deleted + ' eliminados, ' + res.skipped + ' sin cambios.';
+
+    var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
+    return CardService.newActionResponseBuilder()
+      .setNavigation(nav)
+      .setNotification(CardService.newNotification().setText(msg))
+      .build();
+  } catch (err) {
+    var errMsg = '❌ Error: ' + err.message;
+    var errNav = CardService.newNavigation().updateCard(buildSyncCard(errMsg));
+    return CardService.newActionResponseBuilder()
+      .setNavigation(errNav)
+      .setNotification(CardService.newNotification().setText(errMsg))
+      .build();
+  }
+}
+
+/**
+ * Manejador del botón "Reconciliar Borrados" en la barra lateral.
+ */
+function onManualReconCardClick(e) {
+  try {
+    var res = SyncEngine.runFullReconciliation(7, 30);
+    var msg = '✅ Reconciliación: ' + res.created + ' creados, ' + res.updated + ' actualizados, ' + res.deleted + ' eliminados.';
+
+    var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
+    return CardService.newActionResponseBuilder()
+      .setNavigation(nav)
+      .setNotification(CardService.newNotification().setText(msg))
+      .build();
+  } catch (err) {
+    var errMsg = '❌ Error: ' + err.message;
+    var errNav = CardService.newNavigation().updateCard(buildSyncCard(errMsg));
+    return CardService.newActionResponseBuilder()
+      .setNavigation(errNav)
+      .setNotification(CardService.newNotification().setText(errMsg))
+      .build();
+  }
+}
+
+/**
+ * Punto de entrada HTTP Web App para acceder con un enlace web o botón de marcador en el navegador.
+ * @param {Object} e
+ */
+function doGet(e) {
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
+
+  if (action === 'sync') {
+    try {
+      var res = SyncEngine.runDeltaSync();
+      return ContentService.createTextOutput(JSON.stringify({ status: 'success', data: res }))
+        .setMimeType(ContentService.MimeType.JSON);
+    } catch (err) {
+      return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.message }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
+  var html = '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>Sincronización STEL Order</title>' +
+    '<style>' +
+    'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f0f2f5; }' +
+    '.card { background: white; padding: 2.5rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; max-width: 420px; width: 90%; }' +
+    'h1 { font-size: 1.5rem; margin-bottom: 0.5rem; color: #1f2937; }' +
+    'p { color: #6b7280; font-size: 0.95rem; margin-bottom: 1.5rem; }' +
+    'button { background: #2563eb; color: white; border: none; padding: 0.85rem 1.75rem; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s; width: 100%; }' +
+    'button:hover { background: #1d4ed8; }' +
+    'button:disabled { background: #9ca3af; cursor: not-allowed; }' +
+    '#result { margin-top: 1.25rem; font-size: 0.9rem; text-align: left; background: #f8fafc; padding: 1rem; border-radius: 6px; border: 1px solid #e2e8f0; display: none; }' +
+    '</style></head><body>' +
+    '<div class="card">' +
+    '<h1>STEL Order ↔ Google</h1>' +
+    '<p>Sincronizador manual de eventos</p>' +
+    '<button id="btn" onclick="sync()">🔄 Sincronizar Ahora</button>' +
+    '<pre id="result"></pre>' +
+    '</div>' +
+    '<script>' +
+    'function sync() {' +
+    '  var btn = document.getElementById("btn");' +
+    '  var res = document.getElementById("result");' +
+    '  btn.disabled = true; btn.innerText = "⏳ Sincronizando...";' +
+    '  res.style.display = "none";' +
+    '  fetch(window.location.href.split("?")[0] + "?action=sync")' +
+    '    .then(r => r.json())' +
+    '    .then(data => {' +
+    '       btn.disabled = false; btn.innerText = "🔄 Sincronizar Ahora";' +
+    '       res.style.display = "block";' +
+    '       res.innerText = JSON.stringify(data, null, 2);' +
+    '    })' +
+    '    .catch(err => {' +
+    '       btn.disabled = false; btn.innerText = "🔄 Sincronizar Ahora";' +
+    '       res.style.display = "block"; res.innerText = "Error: " + err;' +
+    '    });' +
+    '}' +
+    '</script></body></html>';
+
+  return HtmlService.createHtmlOutput(html).setTitle('Sincronización STEL Order');
+}

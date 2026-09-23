@@ -7,7 +7,23 @@
   "runtimeVersion": "V8",
   "oauthScopes": [
     "https://www.googleapis.com/auth/calendar",
+    "https://www.googleapis.com/auth/calendar.addons.execute",
     "https://www.googleapis.com/auth/script.external_request",
     "https://www.googleapis.com/auth/script.scriptapp"
-  ]
+  ],
+  "addOns": {
+    "common": {
+      "name": "STEL Sync",
+      "logoUrl": "https://www.gstatic.com/images/branding/product/1x/calendar_48dp.png",
+      "layoutProperties": {
+        "primaryColor": "#2563eb"
+      }
+    },
+    "calendar": {
+      "homepageTrigger": {
+        "runFunction": "onCalendarHomepage",
+        "enabled": true
+      }
+    }
+  }
 }

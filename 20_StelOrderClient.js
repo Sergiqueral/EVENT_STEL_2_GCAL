@@ -162,10 +162,26 @@ var StelOrderClient = (function () {
     }
   }
 
+  /**
+   * Obtiene la lista de todos los calendarios disponibles en STEL Order.
+   * @returns {Array<Object>}
+   */
+  function getAllCalendars() {
+    var url = buildUrl("/calendars?limit=100");
+    try {
+      var res = HttpClient.get(url);
+      return Array.isArray(res) ? res : [];
+    } catch (e) {
+      AppLogger.error(TAG, "Error al listar calendarios de STEL: " + e.message);
+      return [];
+    }
+  }
+
   return {
     getEventsDelta: getEventsDelta,
     getEventsRange: getEventsRange,
     getCalendar: getCalendar,
+    getAllCalendars: getAllCalendars,
     getEventById: getEventById,
   };
 })();
