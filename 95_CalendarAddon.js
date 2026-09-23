@@ -26,11 +26,11 @@ function buildSyncCard(feedbackMessage) {
   } catch (e) {}
 
   var calendarNames = {
-    "123377": "Serio Queral Tolós",
-    "123378": "SERVEIX",
-    "123306": "Personal",
-    "152338": "Andrea Bonastre Vilas",
-    "152788": "Imrane Ben Aicha",
+    123377: "Serio Queral Tolós",
+    123378: "SERVEIX",
+    123306: "Personal",
+    152338: "Andrea Bonastre Vilas",
+    152788: "Imrane Ben Aicha",
   };
 
   var calLabel =
@@ -169,7 +169,11 @@ function onChangeCalendarClick(e) {
   var selected = e && e.formInput && e.formInput.selectedStelCalendarId;
   if (!selected) {
     return CardService.newActionResponseBuilder()
-      .setNotification(CardService.newNotification().setText("⚠️ No se seleccionó ningún calendario."))
+      .setNotification(
+        CardService.newNotification().setText(
+          "⚠️ No se seleccionó ningún calendario.",
+        ),
+      )
       .build();
   }
 
@@ -177,20 +181,27 @@ function onChangeCalendarClick(e) {
   Config.setLastSyncUtc(null); // Resetea puntero
 
   var names = {
-    "123377": "Serio Queral Tolós",
-    "123378": "SERVEIX",
-    "123306": "Personal",
-    "152338": "Andrea Bonastre Vilas",
-    "152788": "Imrane Ben Aicha",
+    123377: "Serio Queral Tolós",
+    123378: "SERVEIX",
+    123306: "Personal",
+    152338: "Andrea Bonastre Vilas",
+    152788: "Imrane Ben Aicha",
   };
   var name = names[selected] || selected;
 
-  var msg = "✅ Vinculado a: " + name + " [ID: " + selected + "]. Ahora pulsa 'Cargar Toda la Agenda' para importar.";
+  var msg =
+    "✅ Vinculado a: " +
+    name +
+    " [ID: " +
+    selected +
+    "]. Ahora pulsa 'Cargar Toda la Agenda' para importar.";
   var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
 
   return CardService.newActionResponseBuilder()
     .setNavigation(nav)
-    .setNotification(CardService.newNotification().setText("Cambiado a " + name))
+    .setNotification(
+      CardService.newNotification().setText("Cambiado a " + name),
+    )
     .build();
 }
 
