@@ -53,7 +53,7 @@ Ejecuta la función `setupInitialConfiguration` pasando tus credenciales:
 ```javascript
 function setup() {
   setupInitialConfiguration(
-    "TU_APIKEY_DE_STEL_ORDER",
+    "xS801JxNqMtiIJSOHwQarUfiw31ZU3o3j970S8TO",
     34722, // ID numérico de tu calendario en STEL Order
     "c_xxxxxxxx@group.calendar.google.com" // ID de Google Calendar (o 'primary')
   );
