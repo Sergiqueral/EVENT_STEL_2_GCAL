@@ -18,8 +18,8 @@ var Config = (function () {
 
   var DEFAULTS = {
     STEL_API_BASE_URL: "https://app.stelorder.com/app",
-    RECONCILIATION_DAYS_PAST: 7,
-    RECONCILIATION_DAYS_FUTURE: 30,
+    RECONCILIATION_DAYS_PAST: 30,
+    RECONCILIATION_DAYS_FUTURE: 90,
     HTTP_TIMEOUT_MS: 30000,
     DEFAULT_LOG_LEVEL: "INFO",
     DELTA_FALLBACK_HOURS: 24,
@@ -89,6 +89,10 @@ var Config = (function () {
 
     getStelCalendarId: function () {
       return parseInt(getProperty(KEYS.STEL_CALENDAR_ID, true), 10);
+    },
+
+    setStelCalendarId: function (calendarId) {
+      setProperty(KEYS.STEL_CALENDAR_ID, calendarId);
     },
 
     getGoogleCalendarId: function () {

@@ -20,6 +20,25 @@ function onCalendarHomepage(e) {
  */
 function buildSyncCard(feedbackMessage) {
   var lastSync = Config.getLastSyncUtc() || "Aún no ejecutado";
+  var currentStelId = 0;
+  try {
+    currentStelId = Config.getStelCalendarId();
+  } catch (e) {}
+
+  var calendarNames = {
+    "123377": "Serio Queral Tolós",
+    "123378": "SERVEIX",
+    "123306": "Personal",
+    "152338": "Andrea Bonastre Vilas",
+    "152788": "Imrane Ben Aicha",
+  };
+
+  var calLabel =
+    (calendarNames[String(currentStelId)] || "Desconocido") +
+    " [ID: " +
+    currentStelId +
+    "]";
+
   var card = CardService.newCardBuilder();
 
   card.setHeader(
@@ -30,6 +49,12 @@ function buildSyncCard(feedbackMessage) {
 
   var section = CardService.newCardSection();
   section.setHeader("Estado del Servicio");
+
+  section.addWidget(
+    CardService.newKeyValue()
+      .setTopLabel("Calendario STEL Vinculado")
+      .setContent(calLabel),
+  );
 
   section.addWidget(
     CardService.newKeyValue()
@@ -46,7 +71,7 @@ function buildSyncCard(feedbackMessage) {
     "onManualReconCardClick",
   );
   var loadButton = CardService.newTextButton()
-    .setText("📥 Cargar Toda la Agenda (60 días)")
+    .setText("📥 Cargar Toda la Agenda (90 días)")
     .setOnClickAction(loadAction)
     .setTextButtonStyle(CardService.TextButtonStyle.FILLED);
 
@@ -64,6 +89,45 @@ function buildSyncCard(feedbackMessage) {
 
   section.addWidget(buttonSet);
   card.addSection(section);
+
+  // Sección para cambiar de calendario con 1 clic
+  var selectorSection = CardService.newCardSection();
+  selectorSection.setHeader("Cambiar Calendario de STEL");
+  selectorSection.setCollapsible(true);
+
+  var dropdown = CardService.newSelectionInput()
+    .setType(CardService.SelectionInputType.DROPDOWN)
+    .setTitle("Seleccionar calendario")
+    .setFieldName("selectedStelCalendarId");
+
+  dropdown.addItem(
+    "Serio Queral Tolós (123377)",
+    "123377",
+    currentStelId === 123377,
+  );
+  dropdown.addItem("SERVEIX (123378)", "123378", currentStelId === 123378);
+  dropdown.addItem("Personal (123306)", "123306", currentStelId === 123306);
+  dropdown.addItem(
+    "Andrea Bonastre (152338)",
+    "152338",
+    currentStelId === 152338,
+  );
+  dropdown.addItem(
+    "Imrane Ben Aicha (152788)",
+    "152788",
+    currentStelId === 152788,
+  );
+
+  var changeAction = CardService.newAction().setFunctionName(
+    "onChangeCalendarClick",
+  );
+  var changeBtn = CardService.newTextButton()
+    .setText("🔄 Cambiar a este Calendario")
+    .setOnClickAction(changeAction);
+
+  selectorSection.addWidget(dropdown);
+  selectorSection.addWidget(changeBtn);
+  card.addSection(selectorSection);
 
   return card.build();
 }
@@ -99,11 +163,43 @@ function onManualSyncCardClick(e) {
 }
 
 /**
+ * Manejador del botón "Cambiar a este Calendario".
+ */
+function onChangeCalendarClick(e) {
+  var selected = e && e.formInput && e.formInput.selectedStelCalendarId;
+  if (!selected) {
+    return CardService.newActionResponseBuilder()
+      .setNotification(CardService.newNotification().setText("⚠️ No se seleccionó ningún calendario."))
+      .build();
+  }
+
+  Config.setStelCalendarId(Number(selected));
+  Config.setLastSyncUtc(null); // Resetea puntero
+
+  var names = {
+    "123377": "Serio Queral Tolós",
+    "123378": "SERVEIX",
+    "123306": "Personal",
+    "152338": "Andrea Bonastre Vilas",
+    "152788": "Imrane Ben Aicha",
+  };
+  var name = names[selected] || selected;
+
+  var msg = "✅ Vinculado a: " + name + " [ID: " + selected + "]. Ahora pulsa 'Cargar Toda la Agenda' para importar.";
+  var nav = CardService.newNavigation().updateCard(buildSyncCard(msg));
+
+  return CardService.newActionResponseBuilder()
+    .setNavigation(nav)
+    .setNotification(CardService.newNotification().setText("Cambiado a " + name))
+    .build();
+}
+
+/**
  * Manejador del botón "Cargar Toda la Agenda" en la barra lateral de Google Calendar.
  */
 function onManualReconCardClick(e) {
   try {
-    var res = SyncEngine.runFullReconciliation(14, 60);
+    var res = SyncEngine.runFullReconciliation(30, 90);
     var msg =
       "🎉 Agenda al día: " +
       res.created +
