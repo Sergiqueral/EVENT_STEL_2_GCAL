@@ -1,0 +1,114 @@
+/**
+ * @fileoverview Configuración global y gestión de parámetros para la sincronización STEL Order <-> Google Calendar.
+ * Patrón Namespace IIFE para evitar contaminación del scope global en Google Apps Script.
+ */
+
+var Config = (function () {
+  'use strict';
+
+  var SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
+
+  var KEYS = {
+    STEL_APIKEY: 'STEL_APIKEY',
+    STEL_CALENDAR_ID: 'STEL_CALENDAR_ID',
+    GOOGLE_CALENDAR_ID: 'GOOGLE_CALENDAR_ID',
+    LAST_SYNC_UTC: 'LAST_SYNC_UTC',
+    LOG_LEVEL: 'LOG_LEVEL'
+  };
+
+  var DEFAULTS = {
+    STEL_API_BASE_URL: 'https://app.stelorder.com/app',
+    RECONCILIATION_DAYS_PAST: 7,
+    RECONCILIATION_DAYS_FUTURE: 30,
+    HTTP_TIMEOUT_MS: 30000,
+    DEFAULT_LOG_LEVEL: 'INFO',
+    DELTA_FALLBACK_HOURS: 24
+  };
+
+  /**
+   * Obtiene una propiedad de ScriptProperties con validación de obligatoriedad.
+   * @param {string} key Nombre de la propiedad
+   * @param {boolean} isRequired Si true, arroja error cuando la clave no existe
+   * @param {string} [fallbackValue] Valor por defecto si no es obligatoria
+   * @returns {string}
+   */
+  function getProperty(key, isRequired, fallbackValue) {
+    var val = SCRIPT_PROPERTIES.getProperty(key);
+    if (!val || val.trim() === '') {
+      if (isRequired) {
+        throw new Error('[Config] Falta configurar la propiedad obligatoria: ' + key);
+      }
+      return fallbackValue || '';
+    }
+    return val.trim();
+  }
+
+  /**
+   * Guarda o actualiza una propiedad en ScriptProperties.
+   * @param {string} key
+   * @param {string} value
+   */
+  function setProperty(key, value) {
+    if (value === null || value === undefined) {
+      SCRIPT_PROPERTIES.deleteProperty(key);
+    } else {
+      SCRIPT_PROPERTIES.setProperty(key, String(value).trim());
+    }
+  }
+
+  /**
+   * Valida que todas las configuraciones esenciales existan.
+   * @returns {{isValid: boolean, missingKeys: string[]}}
+   */
+  function validate() {
+    var missing = [];
+    [KEYS.STEL_APIKEY, KEYS.STEL_CALENDAR_ID, KEYS.GOOGLE_CALENDAR_ID].forEach(function (k) {
+      var val = SCRIPT_PROPERTIES.getProperty(k);
+      if (!val || val.trim() === '') {
+        missing.push(k);
+      }
+    });
+
+    return {
+      isValid: missing.length === 0,
+      missingKeys: missing
+    };
+  }
+
+  return {
+    KEYS: KEYS,
+    DEFAULTS: DEFAULTS,
+
+    getStelApiKey: function () {
+      return getProperty(KEYS.STEL_APIKEY, true);
+    },
+
+    getStelCalendarId: function () {
+      return parseInt(getProperty(KEYS.STEL_CALENDAR_ID, true), 10);
+    },
+
+    getGoogleCalendarId: function () {
+      return getProperty(KEYS.GOOGLE_CALENDAR_ID, true);
+    },
+
+    getLastSyncUtc: function () {
+      return getProperty(KEYS.LAST_SYNC_UTC, false, null);
+    },
+
+    setLastSyncUtc: function (utcIsoString) {
+      setProperty(KEYS.LAST_SYNC_UTC, utcIsoString);
+    },
+
+    getLogLevel: function () {
+      return getProperty(KEYS.LOG_LEVEL, false, DEFAULTS.DEFAULT_LOG_LEVEL).toUpperCase();
+    },
+
+    setInitialConfig: function (apiKey, stelCalendarId, googleCalendarId) {
+      setProperty(KEYS.STEL_APIKEY, apiKey);
+      setProperty(KEYS.STEL_CALENDAR_ID, stelCalendarId);
+      setProperty(KEYS.GOOGLE_CALENDAR_ID, googleCalendarId);
+    },
+
+    validate: validate
+  };
+})();

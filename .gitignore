@@ -1,0 +1,11 @@
+# Clasp
+.clasp.json
+.claspignore
+
+# OS & Environment
+.DS_Store
+Thumbs.db
+*.log
+
+# Scratch / Test
+scratch/
