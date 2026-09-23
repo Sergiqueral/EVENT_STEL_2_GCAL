@@ -4,9 +4,9 @@
  */
 
 var GoogleCalendarClient = (function () {
-  'use strict';
+  "use strict";
 
-  var TAG = 'GoogleCalendarClient';
+  var TAG = "GoogleCalendarClient";
 
   /**
    * Obtiene la instancia del calendario de Google configurado.
@@ -16,8 +16,14 @@ var GoogleCalendarClient = (function () {
     var calendarId = Config.getGoogleCalendarId();
     var cal = CalendarApp.getCalendarById(calendarId);
     if (!cal) {
-      AppLogger.error(TAG, 'No se encontró el calendario de Google con ID: ' + calendarId);
-      throw new Error('[GoogleCalendarClient] Calendario de Google no accesible o no existe: ' + calendarId);
+      AppLogger.error(
+        TAG,
+        "No se encontró el calendario de Google con ID: " + calendarId,
+      );
+      throw new Error(
+        "[GoogleCalendarClient] Calendario de Google no accesible o no existe: " +
+          calendarId,
+      );
     }
     return cal;
   }
@@ -30,7 +36,13 @@ var GoogleCalendarClient = (function () {
    */
   function getEventsInWindow(startDate, endDate) {
     var cal = getCalendar();
-    AppLogger.debug(TAG, 'Consultando eventos Google entre ' + startDate.toISOString() + ' y ' + endDate.toISOString());
+    AppLogger.debug(
+      TAG,
+      "Consultando eventos Google entre " +
+        startDate.toISOString() +
+        " y " +
+        endDate.toISOString(),
+    );
     return cal.getEvents(startDate, endDate);
   }
 
@@ -43,19 +55,35 @@ var GoogleCalendarClient = (function () {
     var cal = getCalendar();
     var options = {
       description: mapped.description,
-      location: mapped.location
+      location: mapped.location,
     };
 
     var createdEvent;
     if (mapped.allDay) {
       // Evento de día completo
-      createdEvent = cal.createAllDayEvent(mapped.title, mapped.startDate, options);
+      createdEvent = cal.createAllDayEvent(
+        mapped.title,
+        mapped.startDate,
+        options,
+      );
     } else {
       // Evento con horas específicas
-      createdEvent = cal.createEvent(mapped.title, mapped.startDate, mapped.endDate, options);
+      createdEvent = cal.createEvent(
+        mapped.title,
+        mapped.startDate,
+        mapped.endDate,
+        options,
+      );
     }
 
-    AppLogger.info(TAG, 'Evento creado en Google Calendar: "' + mapped.title + '" [STEL_ID: ' + mapped.stelId + ']');
+    AppLogger.info(
+      TAG,
+      'Evento creado en Google Calendar: "' +
+        mapped.title +
+        '" [STEL_ID: ' +
+        mapped.stelId +
+        "]",
+    );
     return createdEvent;
   }
 
@@ -75,7 +103,14 @@ var GoogleCalendarClient = (function () {
       googleEvent.setTime(mapped.startDate, mapped.endDate);
     }
 
-    AppLogger.info(TAG, 'Evento actualizado en Google Calendar: "' + mapped.title + '" [STEL_ID: ' + mapped.stelId + ']');
+    AppLogger.info(
+      TAG,
+      'Evento actualizado en Google Calendar: "' +
+        mapped.title +
+        '" [STEL_ID: ' +
+        mapped.stelId +
+        "]",
+    );
   }
 
   /**
@@ -86,7 +121,14 @@ var GoogleCalendarClient = (function () {
   function deleteEvent(googleEvent, stelId) {
     var title = googleEvent.getTitle();
     googleEvent.deleteEvent();
-    AppLogger.info(TAG, 'Evento eliminado de Google Calendar: "' + title + '" [STEL_ID: ' + (stelId || 'desconocido') + ']');
+    AppLogger.info(
+      TAG,
+      'Evento eliminado de Google Calendar: "' +
+        title +
+        '" [STEL_ID: ' +
+        (stelId || "desconocido") +
+        "]",
+    );
   }
 
   return {
@@ -94,6 +136,6 @@ var GoogleCalendarClient = (function () {
     getEventsInWindow: getEventsInWindow,
     createEvent: createEvent,
     updateEvent: updateEvent,
-    deleteEvent: deleteEvent
+    deleteEvent: deleteEvent,
   };
 })();

@@ -98,3 +98,4 @@ HASH:a1b2c3d4e5f6
 
 * **`STEL_ID`**: Vincula de forma permanente el evento con su registro en STEL Order.
 * **`HASH`**: Checksum de los campos relevantes (`subject`, `description`, `location`, `start-date`, `end-date`, `all-day`, `event-state`). Si el evento no ha cambiado en STEL, el SyncEngine evita peticiones innecesarias de actualización en Google Calendar.
+

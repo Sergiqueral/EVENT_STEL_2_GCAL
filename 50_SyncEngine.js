@@ -4,9 +4,9 @@
  */
 
 var SyncEngine = (function () {
-  'use strict';
+  "use strict";
 
-  var TAG = 'SyncEngine';
+  var TAG = "SyncEngine";
 
   /**
    * Formatea un objeto Date a formato ISO 8601 estricto con UTC (+0000 o Z) requerido por STEL Order.
@@ -14,10 +14,10 @@ var SyncEngine = (function () {
    * @returns {string}
    */
   function toStelIsoString(date) {
-    if (typeof Utilities !== 'undefined' && Utilities.formatDate) {
-      return Utilities.formatDate(date, 'UTC', "yyyy-MM-dd'T'HH:mm:ss'+0000'");
+    if (typeof Utilities !== "undefined" && Utilities.formatDate) {
+      return Utilities.formatDate(date, "UTC", "yyyy-MM-dd'T'HH:mm:ss'+0000'");
     }
-    return date.toISOString().replace(/\.\d{3}Z$/, '+0000');
+    return date.toISOString().replace(/\.\d{3}Z$/, "+0000");
   }
 
   /**
@@ -28,9 +28,11 @@ var SyncEngine = (function () {
   function runDeltaSync() {
     var validation = Config.validate();
     if (!validation.isValid) {
-      var err = 'Configuración incompleta. Faltan propiedades: ' + validation.missingKeys.join(', ');
+      var err =
+        "Configuración incompleta. Faltan propiedades: " +
+        validation.missingKeys.join(", ");
       AppLogger.error(TAG, err);
-      throw new Error('[SyncEngine] ' + err);
+      throw new Error("[SyncEngine] " + err);
     }
 
     var calendarId = Config.getStelCalendarId();
@@ -39,9 +41,18 @@ var SyncEngine = (function () {
     // Si es la primera vez que corre, retrocede N horas por defecto
     if (!lastSyncUtc) {
       var fallback = new Date();
-      fallback.setHours(fallback.getHours() - Config.DEFAULTS.DELTA_FALLBACK_HOURS);
+      fallback.setHours(
+        fallback.getHours() - Config.DEFAULTS.DELTA_FALLBACK_HOURS,
+      );
       lastSyncUtc = toStelIsoString(fallback);
-      AppLogger.info(TAG, 'Primera sincronización detectada. Iniciando desde hace ' + Config.DEFAULTS.DELTA_FALLBACK_HOURS + 'h (' + lastSyncUtc + ')');
+      AppLogger.info(
+        TAG,
+        "Primera sincronización detectada. Iniciando desde hace " +
+          Config.DEFAULTS.DELTA_FALLBACK_HOURS +
+          "h (" +
+          lastSyncUtc +
+          ")",
+      );
     }
 
     var executionStartUtc = toStelIsoString(new Date());
@@ -52,11 +63,16 @@ var SyncEngine = (function () {
       created: 0,
       updated: 0,
       deleted: 0,
-      skipped: 0
+      skipped: 0,
     };
 
     if (deltaEvents.length === 0) {
-      AppLogger.info(TAG, 'Sin eventos modificados en STEL Order desde ' + lastSyncUtc + '. Sincronización al día.');
+      AppLogger.info(
+        TAG,
+        "Sin eventos modificados en STEL Order desde " +
+          lastSyncUtc +
+          ". Sincronización al día.",
+      );
       Config.setLastSyncUtc(executionStartUtc);
       return metrics;
     }
@@ -71,11 +87,16 @@ var SyncEngine = (function () {
         var searchEnd = new Date(mapped.endDate);
         searchEnd.setDate(searchEnd.getDate() + 3);
 
-        var existingEvents = GoogleCalendarClient.getEventsInWindow(searchStart, searchEnd);
+        var existingEvents = GoogleCalendarClient.getEventsInWindow(
+          searchStart,
+          searchEnd,
+        );
         var matchedGoogleEvent = null;
 
         for (var i = 0; i < existingEvents.length; i++) {
-          var meta = EventMapper.extractMetadata(existingEvents[i].getDescription());
+          var meta = EventMapper.extractMetadata(
+            existingEvents[i].getDescription(),
+          );
           if (meta.stelId === mapped.stelId) {
             matchedGoogleEvent = existingEvents[i];
             break;
@@ -95,9 +116,14 @@ var SyncEngine = (function () {
 
         // Caso 2: Evento ya existe en Google Calendar
         if (matchedGoogleEvent) {
-          var currentMeta = EventMapper.extractMetadata(matchedGoogleEvent.getDescription());
+          var currentMeta = EventMapper.extractMetadata(
+            matchedGoogleEvent.getDescription(),
+          );
           if (currentMeta.hash === mapped.hash) {
-            AppLogger.debug(TAG, 'Evento sin cambios detectados (Hash idéntico): ' + mapped.stelId);
+            AppLogger.debug(
+              TAG,
+              "Evento sin cambios detectados (Hash idéntico): " + mapped.stelId,
+            );
             metrics.skipped++;
           } else {
             GoogleCalendarClient.updateEvent(matchedGoogleEvent, mapped);
@@ -109,12 +135,18 @@ var SyncEngine = (function () {
           metrics.created++;
         }
       } catch (eventErr) {
-        AppLogger.error(TAG, 'Error procesando evento STEL ID ' + stelEvent.id + ': ' + eventErr.message);
+        AppLogger.error(
+          TAG,
+          "Error procesando evento STEL ID " +
+            stelEvent.id +
+            ": " +
+            eventErr.message,
+        );
       }
     });
 
     Config.setLastSyncUtc(executionStartUtc);
-    AppLogger.info(TAG, 'Sincronización Delta completada.', metrics);
+    AppLogger.info(TAG, "Sincronización Delta completada.", metrics);
     return metrics;
   }
 
@@ -129,7 +161,14 @@ var SyncEngine = (function () {
     var pDays = daysPast || Config.DEFAULTS.RECONCILIATION_DAYS_PAST;
     var fDays = daysFuture || Config.DEFAULTS.RECONCILIATION_DAYS_FUTURE;
 
-    AppLogger.info(TAG, 'Iniciando Reconciliación Completa (Ventana: -' + pDays + 'd a +' + fDays + 'd)');
+    AppLogger.info(
+      TAG,
+      "Iniciando Reconciliación Completa (Ventana: -" +
+        pDays +
+        "d a +" +
+        fDays +
+        "d)",
+    );
 
     var now = new Date();
     var windowStart = new Date(now);
@@ -144,8 +183,15 @@ var SyncEngine = (function () {
     var endIso = toStelIsoString(windowEnd);
     var calendarId = Config.getStelCalendarId();
 
-    var stelEvents = StelOrderClient.getEventsRange(calendarId, startIso, endIso);
-    var googleEvents = GoogleCalendarClient.getEventsInWindow(windowStart, windowEnd);
+    var stelEvents = StelOrderClient.getEventsRange(
+      calendarId,
+      startIso,
+      endIso,
+    );
+    var googleEvents = GoogleCalendarClient.getEventsInWindow(
+      windowStart,
+      windowEnd,
+    );
 
     // Mapear eventos de Google que tienen STEL_ID
     var googleEventsByStelId = {};
@@ -154,7 +200,7 @@ var SyncEngine = (function () {
       if (meta.stelId) {
         googleEventsByStelId[meta.stelId] = {
           event: gEvent,
-          hash: meta.hash
+          hash: meta.hash,
         };
       }
     });
@@ -166,7 +212,7 @@ var SyncEngine = (function () {
       created: 0,
       updated: 0,
       deleted: 0,
-      unmodified: 0
+      unmodified: 0,
     };
 
     // 1. Crear o actualizar eventos vigentes de STEL
@@ -193,18 +239,25 @@ var SyncEngine = (function () {
     // 2. Eliminar eventos huérfanos en Google que fueron borrados en STEL
     Object.keys(googleEventsByStelId).forEach(function (stelId) {
       if (!activeStelIds[stelId]) {
-        GoogleCalendarClient.deleteEvent(googleEventsByStelId[stelId].event, stelId);
+        GoogleCalendarClient.deleteEvent(
+          googleEventsByStelId[stelId].event,
+          stelId,
+        );
         metrics.deleted++;
       }
     });
 
     Config.setLastSyncUtc(toStelIsoString(now));
-    AppLogger.info(TAG, 'Reconciliación Completa finalizada con éxito.', metrics);
+    AppLogger.info(
+      TAG,
+      "Reconciliación Completa finalizada con éxito.",
+      metrics,
+    );
     return metrics;
   }
 
   return {
     runDeltaSync: runDeltaSync,
-    runFullReconciliation: runFullReconciliation
+    runFullReconciliation: runFullReconciliation,
   };
 })();

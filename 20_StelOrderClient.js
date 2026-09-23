@@ -3,9 +3,9 @@
  */
 
 var StelOrderClient = (function () {
-  'use strict';
+  "use strict";
 
-  var TAG = 'StelOrderClient';
+  var TAG = "StelOrderClient";
 
   /**
    * Construye la URL base para recursos.
@@ -23,7 +23,13 @@ var StelOrderClient = (function () {
    * @returns {Array<Object>} Lista de eventos modificados o creados
    */
   function getEventsDelta(calendarId, sinceUtcIso) {
-    AppLogger.info(TAG, 'Consultando delta de eventos para calendario ' + calendarId + ' desde UTC: ' + sinceUtcIso);
+    AppLogger.info(
+      TAG,
+      "Consultando delta de eventos para calendario " +
+        calendarId +
+        " desde UTC: " +
+        sinceUtcIso,
+    );
 
     var allEvents = [];
     var limit = 500;
@@ -31,12 +37,17 @@ var StelOrderClient = (function () {
     var hasMore = true;
 
     while (hasMore) {
-      var query = '?calendar-id=' + encodeURIComponent(calendarId) +
-        '&utc-last-modification-date=' + encodeURIComponent(sinceUtcIso) +
-        '&limit=' + limit +
-        '&start=' + start;
+      var query =
+        "?calendar-id=" +
+        encodeURIComponent(calendarId) +
+        "&utc-last-modification-date=" +
+        encodeURIComponent(sinceUtcIso) +
+        "&limit=" +
+        limit +
+        "&start=" +
+        start;
 
-      var url = buildUrl('/events') + query;
+      var url = buildUrl("/events") + query;
       var batch = HttpClient.get(url);
 
       if (Array.isArray(batch) && batch.length > 0) {
@@ -48,7 +59,10 @@ var StelOrderClient = (function () {
       }
     }
 
-    AppLogger.info(TAG, 'Delta obtenido con éxito. Total eventos: ' + allEvents.length);
+    AppLogger.info(
+      TAG,
+      "Delta obtenido con éxito. Total eventos: " + allEvents.length,
+    );
     return allEvents;
   }
 
@@ -60,7 +74,15 @@ var StelOrderClient = (function () {
    * @returns {Array<Object>} Lista de eventos en el rango
    */
   function getEventsRange(calendarId, startIso, endIso) {
-    AppLogger.info(TAG, 'Consultando eventos en ventana [' + startIso + ' -> ' + endIso + '] para calendario ' + calendarId);
+    AppLogger.info(
+      TAG,
+      "Consultando eventos en ventana [" +
+        startIso +
+        " -> " +
+        endIso +
+        "] para calendario " +
+        calendarId,
+    );
 
     var allEvents = [];
     var limit = 500;
@@ -68,13 +90,19 @@ var StelOrderClient = (function () {
     var hasMore = true;
 
     while (hasMore) {
-      var query = '?calendar-id=' + encodeURIComponent(calendarId) +
-        '&start-date=' + encodeURIComponent(startIso) +
-        '&end-date=' + encodeURIComponent(endIso) +
-        '&limit=' + limit +
-        '&start=' + start;
+      var query =
+        "?calendar-id=" +
+        encodeURIComponent(calendarId) +
+        "&start-date=" +
+        encodeURIComponent(startIso) +
+        "&end-date=" +
+        encodeURIComponent(endIso) +
+        "&limit=" +
+        limit +
+        "&start=" +
+        start;
 
-      var url = buildUrl('/events') + query;
+      var url = buildUrl("/events") + query;
       var batch = HttpClient.get(url);
 
       if (Array.isArray(batch) && batch.length > 0) {
@@ -86,7 +114,7 @@ var StelOrderClient = (function () {
       }
     }
 
-    AppLogger.info(TAG, 'Ventana obtenida. Total eventos: ' + allEvents.length);
+    AppLogger.info(TAG, "Ventana obtenida. Total eventos: " + allEvents.length);
     return allEvents;
   }
 
@@ -96,7 +124,7 @@ var StelOrderClient = (function () {
    * @returns {Object|null}
    */
   function getCalendar(calendarId) {
-    var url = buildUrl('/calendars/' + calendarId);
+    var url = buildUrl("/calendars/" + calendarId);
     try {
       var res = HttpClient.get(url);
       if (Array.isArray(res) && res.length > 0) {
@@ -104,7 +132,10 @@ var StelOrderClient = (function () {
       }
       return res;
     } catch (e) {
-      AppLogger.warn(TAG, 'No se pudo obtener el calendario ' + calendarId + ': ' + e.message);
+      AppLogger.warn(
+        TAG,
+        "No se pudo obtener el calendario " + calendarId + ": " + e.message,
+      );
       return null;
     }
   }
@@ -115,7 +146,7 @@ var StelOrderClient = (function () {
    * @returns {Object|null}
    */
   function getEventById(eventId) {
-    var url = buildUrl('/events/' + eventId);
+    var url = buildUrl("/events/" + eventId);
     try {
       var res = HttpClient.get(url);
       if (Array.isArray(res) && res.length > 0) {
@@ -123,7 +154,10 @@ var StelOrderClient = (function () {
       }
       return res;
     } catch (e) {
-      AppLogger.warn(TAG, 'No se pudo obtener el evento ' + eventId + ': ' + e.message);
+      AppLogger.warn(
+        TAG,
+        "No se pudo obtener el evento " + eventId + ": " + e.message,
+      );
       return null;
     }
   }
@@ -132,6 +166,6 @@ var StelOrderClient = (function () {
     getEventsDelta: getEventsDelta,
     getEventsRange: getEventsRange,
     getCalendar: getCalendar,
-    getEventById: getEventById
+    getEventById: getEventById,
   };
 })();
