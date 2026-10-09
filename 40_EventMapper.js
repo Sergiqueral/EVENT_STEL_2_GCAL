@@ -25,6 +25,7 @@ var EventMapper = (function () {
       rawStel["end-date"] || "",
       rawStel["all-day"] ? "1" : "0",
       rawStel["event-state"] || "",
+      "v2",
     ].join("|");
 
     try {
@@ -124,8 +125,30 @@ var EventMapper = (function () {
     var hash = computeHash(stelEvent);
     var allDay = Boolean(stelEvent["all-day"]);
 
-    var startDate = new Date(stelEvent["start-date"]);
-    var endDate = new Date(stelEvent["end-date"]);
+    // Función interna para forzar que la hora leída sea la hora de España
+    function parseLocalTime(dateStr) {
+      if (!dateStr) return new Date();
+      // Buscamos solo los números (Año, Mes, Día, Hora, Minuto, Segundo) e ignoramos el +0000 o la Z
+      var parts = dateStr.match(
+        /(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/,
+      );
+      if (parts) {
+        // En Javascript, los meses empiezan en 0, por eso restamos 1 al mes (parts[2] - 1)
+        return new Date(
+          parts[1],
+          parts[2] - 1,
+          parts[3],
+          parts[4],
+          parts[5],
+          parts[6],
+        );
+      }
+      return new Date(dateStr); // Por si el formato es distinto
+    }
+
+    // Usamos nuestra nueva función en lugar del 'new Date()' estándar
+    var startDate = parseLocalTime(String(stelEvent["start-date"]));
+    var endDate = parseLocalTime(String(stelEvent["end-date"]));
 
     // Si es all-day y las fechas son iguales o inconsistentes, asegurar al menos 1 día
     if (allDay) {
