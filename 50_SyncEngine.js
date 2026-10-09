@@ -15,9 +15,9 @@ var SyncEngine = (function () {
    */
   function toStelIsoString(date) {
     if (typeof Utilities !== "undefined" && Utilities.formatDate) {
-      return Utilities.formatDate(date, "UTC", "yyyy-MM-dd'T'HH:mm:ss'0000'");
+      return Utilities.formatDate(date, "UTC", "yyyy-MM-dd'T'HH:mm:ss'+0000'");
     }
-    return date.toISOString().replace(/\.\d{3}Z$/, "0000");
+    return date.toISOString().replace(/\.\d{3}Z$/, "+0000");
   }
 
   /**
