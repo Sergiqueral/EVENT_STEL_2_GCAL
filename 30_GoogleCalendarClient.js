@@ -11,6 +11,14 @@ var GoogleCalendarClient = (function () {
   var cachedCalendarId = null;
 
   /**
+   * Resetea la caché en memoria del calendario.
+   */
+  function resetCache() {
+    cachedCalendar = null;
+    cachedCalendarId = null;
+  }
+
+  /**
    * Obtiene la instancia del calendario de Google configurado (con caché en memoria).
    * @returns {GoogleAppsScript.Calendar.Calendar}
    */
@@ -20,7 +28,19 @@ var GoogleCalendarClient = (function () {
       return cachedCalendar;
     }
 
-    var cal = CalendarApp.getCalendarById(calendarId);
+    var cal = null;
+    if (calendarId === "primary") {
+      cal = CalendarApp.getDefaultCalendar();
+    } else {
+      cal = CalendarApp.getCalendarById(calendarId);
+      if (!cal) {
+        var defaultCal = CalendarApp.getDefaultCalendar();
+        if (defaultCal && defaultCal.getId() === calendarId) {
+          cal = defaultCal;
+        }
+      }
+    }
+
     if (!cal) {
       AppLogger.error(
         TAG,
@@ -34,6 +54,19 @@ var GoogleCalendarClient = (function () {
     cachedCalendar = cal;
     cachedCalendarId = calendarId;
     return cal;
+  }
+
+  /**
+   * Obtiene el nombre amigable del calendario actualmente configurado.
+   * @returns {string}
+   */
+  function getCurrentCalendarName() {
+    try {
+      var cal = getCalendar();
+      return cal ? cal.getName() : "Desconocido";
+    } catch (e) {
+      return "No accesible (" + Config.getGoogleCalendarId() + ")";
+    }
   }
 
   /**
@@ -68,12 +101,25 @@ var GoogleCalendarClient = (function () {
 
     var createdEvent;
     if (mapped.allDay) {
-      // Evento de día completo
-      createdEvent = cal.createAllDayEvent(
-        mapped.title,
-        mapped.startDate,
-        options,
-      );
+      // Evento de día completo (1 día o multi-día)
+      var isMultiDay =
+        mapped.endDate &&
+        mapped.endDate.getTime() - mapped.startDate.getTime() >=
+          24 * 60 * 60 * 1000;
+      if (isMultiDay) {
+        createdEvent = cal.createAllDayEvent(
+          mapped.title,
+          mapped.startDate,
+          mapped.endDate,
+          options,
+        );
+      } else {
+        createdEvent = cal.createAllDayEvent(
+          mapped.title,
+          mapped.startDate,
+          options,
+        );
+      }
     } else {
       // Evento con horas específicas
       createdEvent = cal.createEvent(
@@ -106,7 +152,15 @@ var GoogleCalendarClient = (function () {
     googleEvent.setLocation(mapped.location);
 
     if (mapped.allDay) {
-      googleEvent.setAllDayDate(mapped.startDate);
+      var isMultiDay =
+        mapped.endDate &&
+        mapped.endDate.getTime() - mapped.startDate.getTime() >=
+          24 * 60 * 60 * 1000;
+      if (isMultiDay) {
+        googleEvent.setAllDayDates(mapped.startDate, mapped.endDate);
+      } else {
+        googleEvent.setAllDayDate(mapped.startDate);
+      }
     } else {
       googleEvent.setTime(mapped.startDate, mapped.endDate);
     }
@@ -154,5 +208,7 @@ var GoogleCalendarClient = (function () {
     updateEvent: updateEvent,
     deleteEvent: deleteEvent,
     getAllCalendars: getAllCalendars,
+    resetCache: resetCache,
+    getCurrentCalendarName: getCurrentCalendarName,
   };
 })();

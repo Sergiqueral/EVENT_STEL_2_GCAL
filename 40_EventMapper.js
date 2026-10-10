@@ -25,7 +25,7 @@ var EventMapper = (function () {
       rawStel["end-date"] || "",
       rawStel["all-day"] ? "1" : "0",
       rawStel["event-state"] || "",
-      "v2",
+      "v3",
     ].join("|");
 
     try {
@@ -63,14 +63,24 @@ var EventMapper = (function () {
    * @param {string} baseDescription
    * @param {number|string} stelId
    * @param {string} hash
+   * @param {number|string} [stelCalendarId]
    * @returns {string}
    */
-  function buildDescriptionWithMetadata(baseDescription, stelId, hash) {
+  function buildDescriptionWithMetadata(
+    baseDescription,
+    stelId,
+    hash,
+    stelCalendarId,
+  ) {
     var cleanBase = (baseDescription || "").trim();
+    var calLine = stelCalendarId
+      ? "\nSTEL_CALENDAR_ID:" + stelCalendarId
+      : "";
     var metadataBlock =
       METADATA_PREFIX +
       "\nSTEL_ID:" +
       stelId +
+      calLine +
       "\nHASH:" +
       hash +
       "\n" +
@@ -79,14 +89,19 @@ var EventMapper = (function () {
   }
 
   /**
-   * Extrae los metadatos (ID de STEL y hash) de la descripción de un evento de Google.
+   * Extrae los metadatos (ID de STEL, ID de calendario y hash) de la descripción de un evento de Google.
    * Soporta tanto el nuevo formato estructurado como el formato heredado STEL_ID:xxxx.
    * @param {string} description
-   * @returns {{stelId: string|null, hash: string|null}}
+   * @returns {{stelId: string|null, stelCalendarId: string|null, hash: string|null, isStelSync: boolean}}
    */
   function extractMetadata(description) {
     if (!description) {
-      return { stelId: null, hash: null };
+      return {
+        stelId: null,
+        stelCalendarId: null,
+        hash: null,
+        isStelSync: false,
+      };
     }
 
     // Formato estructurado [STEL_SYNC] ... [/STEL_SYNC]
@@ -96,10 +111,13 @@ var EventMapper = (function () {
     if (syncBlockMatch) {
       var block = syncBlockMatch[1];
       var idMatch = block.match(/STEL_ID:\s*(\d+)/i);
+      var calMatch = block.match(/STEL_CALENDAR_ID:\s*(\d+)/i);
       var hashMatch = block.match(/HASH:\s*([a-f0-9]+)/i);
       return {
         stelId: idMatch ? idMatch[1] : null,
+        stelCalendarId: calMatch ? calMatch[1] : null,
         hash: hashMatch ? hashMatch[1] : null,
+        isStelSync: true,
       };
     }
 
@@ -108,53 +126,154 @@ var EventMapper = (function () {
     if (legacyMatch) {
       return {
         stelId: legacyMatch[1],
+        stelCalendarId: null,
         hash: null,
+        isStelSync: true,
       };
     }
 
-    return { stelId: null, hash: null };
+    return {
+      stelId: null,
+      stelCalendarId: null,
+      hash: null,
+      isStelSync: false,
+    };
+  }
+
+  /**
+   * Parsea una fecha de STEL Order preservando exactamente la hora de pared
+   * en la zona horaria objetivo (por defecto 'Europe/Madrid').
+   * Utiliza Utilities.parseDate nativo de Google Apps Script para anclar la hora
+   * exacta a la zona horaria independientemente del servidor cloud donde se ejecute.
+   * @param {string|Date} dateInput
+   * @param {string} [timeZone]
+   * @returns {Date}
+   */
+  function parseStelDate(dateInput, timeZone) {
+    if (!dateInput) return new Date();
+    if (dateInput instanceof Date) return dateInput;
+
+    var str = String(dateInput).trim();
+    // Extrae los componentes numéricos ignorando cualquier offset (+0000, Z, etc.)
+    var match = str.match(
+      /^(\d{4})[^\d](\d{2})[^\d](\d{2})[T\s](\d{2})[^\d](\d{2})(?:[^\d](\d{2}))?/,
+    );
+    if (!match) {
+      return new Date(str);
+    }
+
+    var year = match[1];
+    var month = match[2];
+    var day = match[3];
+    var hour = match[4];
+    var minute = match[5];
+    var second = match[6] || "00";
+
+    var tz =
+      timeZone ||
+      (typeof Config !== "undefined" && Config.getTimeZone
+        ? Config.getTimeZone()
+        : "Europe/Madrid");
+
+    var cleanDateStr =
+      year + "-" + month + "-" + day + " " + hour + ":" + minute + ":" + second;
+
+    // En Google Apps Script, Utilities.parseDate garantiza la hora exacta en la zona horaria indicada
+    if (typeof Utilities !== "undefined" && Utilities.parseDate) {
+      try {
+        return Utilities.parseDate(
+          cleanDateStr,
+          tz,
+          "yyyy-MM-dd HH:mm:ss",
+        );
+      } catch (e) {
+        // Fallback
+      }
+    }
+
+    // Fallback con cálculo exacto de offset dinámico si estuviera disponible Utilities.formatDate
+    if (typeof Utilities !== "undefined" && Utilities.formatDate) {
+      try {
+        var baseUtc = new Date(
+          Date.UTC(
+            parseInt(year, 10),
+            parseInt(month, 10) - 1,
+            parseInt(day, 10),
+            parseInt(hour, 10),
+            parseInt(minute, 10),
+            parseInt(second, 10),
+          ),
+        );
+        var formattedInTz = Utilities.formatDate(
+          baseUtc,
+          tz,
+          "yyyy-MM-dd HH:mm:ss",
+        );
+        var parts = formattedInTz.match(
+          /^(\d{4})-(\d{2})-(\d{2})\s(\d{2}):(\d{2}):(\d{2})$/,
+        );
+        if (parts) {
+          var tzUtcTime = Date.UTC(
+            parseInt(parts[1], 10),
+            parseInt(parts[2], 10) - 1,
+            parseInt(parts[3], 10),
+            parseInt(parts[4], 10),
+            parseInt(parts[5], 10),
+            parseInt(parts[6], 10),
+          );
+          var offsetMs = tzUtcTime - baseUtc.getTime();
+          return new Date(baseUtc.getTime() - offsetMs);
+        }
+      } catch (err) {}
+    }
+
+    // Fallback estándar en entornos JS locales
+    return new Date(
+      parseInt(year, 10),
+      parseInt(month, 10) - 1,
+      parseInt(day, 10),
+      parseInt(hour, 10),
+      parseInt(minute, 10),
+      parseInt(second, 10),
+    );
   }
 
   /**
    * Transforma un evento en bruto de la API de STEL Order al formato normalizado de Google Calendar.
    * @param {Object} stelEvent
+   * @param {string} [optionalTimeZone]
+   * @param {number|string} [optionalStelCalendarId]
    * @returns {Object} Evento mapeado listo para GoogleCalendarClient
    */
-  function toGoogleFormat(stelEvent) {
+  function toGoogleFormat(stelEvent, optionalTimeZone, optionalStelCalendarId) {
     var stelId = String(stelEvent.id);
     var hash = computeHash(stelEvent);
     var allDay = Boolean(stelEvent["all-day"]);
+    var tz =
+      optionalTimeZone ||
+      (typeof Config !== "undefined" && Config.getTimeZone
+        ? Config.getTimeZone()
+        : "Europe/Madrid");
 
-    // Función interna para forzar que la hora leída sea la hora de España
-    function parseLocalTime(dateStr) {
-      if (!dateStr) return new Date();
-      // Buscamos solo los números (Año, Mes, Día, Hora, Minuto, Segundo) e ignoramos el +0000 o la Z
-      var parts = dateStr.match(
-        /(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/,
-      );
-      if (parts) {
-        // En Javascript, los meses empiezan en 0, por eso restamos 1 al mes (parts[2] - 1)
-        return new Date(
-          parts[1],
-          parts[2] - 1,
-          parts[3],
-          parts[4],
-          parts[5],
-          parts[6],
-        );
-      }
-      return new Date(dateStr); // Por si el formato es distinto
-    }
+    var stelCalendarId =
+      optionalStelCalendarId ||
+      stelEvent["calendar-id"] ||
+      stelEvent.calendarId ||
+      (typeof Config !== "undefined" && Config.getStelCalendarId
+        ? Config.getStelCalendarId()
+        : null);
 
-    // Usamos nuestra nueva función en lugar del 'new Date()' estándar
-    var startDate = parseLocalTime(String(stelEvent["start-date"]));
-    var endDate = parseLocalTime(String(stelEvent["end-date"]));
+    var startDate = parseStelDate(stelEvent["start-date"], tz);
+    var endDate = parseStelDate(stelEvent["end-date"], tz);
 
-    // Si es all-day y las fechas son iguales o inconsistentes, asegurar al menos 1 día
     if (allDay) {
-      // Para Google Calendar all-day date normalizado
       startDate.setHours(0, 0, 0, 0);
       endDate.setHours(23, 59, 59, 999);
+    } else {
+      // Si la fecha fin no existe o es menor o igual a la de inicio, asegurar al menos 1 hora de duración
+      if (!endDate || endDate.getTime() <= startDate.getTime()) {
+        endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+      }
     }
 
     var title = stelEvent.subject
@@ -164,11 +283,13 @@ var EventMapper = (function () {
       stelEvent.description,
       stelId,
       hash,
+      stelCalendarId,
     );
     var location = stelEvent.location ? String(stelEvent.location).trim() : "";
 
     return {
       stelId: stelId,
+      stelCalendarId: stelCalendarId ? String(stelCalendarId) : null,
       title: title,
       description: description,
       location: location,
@@ -184,5 +305,6 @@ var EventMapper = (function () {
     toGoogleFormat: toGoogleFormat,
     extractMetadata: extractMetadata,
     computeHash: computeHash,
+    parseStelDate: parseStelDate,
   };
 })();

@@ -14,6 +14,7 @@ var Config = (function () {
     GOOGLE_CALENDAR_ID: "GOOGLE_CALENDAR_ID",
     LAST_SYNC_UTC: "LAST_SYNC_UTC",
     LOG_LEVEL: "LOG_LEVEL",
+    TIMEZONE: "TIMEZONE",
   };
 
   var DEFAULTS = {
@@ -22,6 +23,7 @@ var Config = (function () {
     RECONCILIATION_DAYS_FUTURE: 90,
     HTTP_TIMEOUT_MS: 30000,
     DEFAULT_LOG_LEVEL: "INFO",
+    DEFAULT_TIMEZONE: "Europe/Madrid",
     DELTA_FALLBACK_HOURS: 24,
   };
 
@@ -99,6 +101,10 @@ var Config = (function () {
       return getProperty(KEYS.GOOGLE_CALENDAR_ID, true);
     },
 
+    setGoogleCalendarId: function (calendarId) {
+      setProperty(KEYS.GOOGLE_CALENDAR_ID, calendarId);
+    },
+
     getLastSyncUtc: function () {
       return getProperty(KEYS.LAST_SYNC_UTC, false, null);
     },
@@ -115,10 +121,31 @@ var Config = (function () {
       ).toUpperCase();
     },
 
-    setInitialConfig: function (apiKey, stelCalendarId, googleCalendarId) {
+    getTimeZone: function () {
+      var scriptTz = "";
+      try {
+        if (typeof Session !== "undefined" && Session.getScriptTimeZone) {
+          scriptTz = Session.getScriptTimeZone();
+        }
+      } catch (e) {}
+      return getProperty(
+        KEYS.TIMEZONE,
+        false,
+        scriptTz || DEFAULTS.DEFAULT_TIMEZONE,
+      );
+    },
+
+    setTimeZone: function (tz) {
+      setProperty(KEYS.TIMEZONE, tz);
+    },
+
+    setInitialConfig: function (apiKey, stelCalendarId, googleCalendarId, timeZone) {
       setProperty(KEYS.STEL_APIKEY, apiKey);
       setProperty(KEYS.STEL_CALENDAR_ID, stelCalendarId);
       setProperty(KEYS.GOOGLE_CALENDAR_ID, googleCalendarId);
+      if (timeZone) {
+        setProperty(KEYS.TIMEZONE, timeZone);
+      }
     },
 
     validate: validate,

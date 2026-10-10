@@ -158,6 +158,63 @@ function uninstallSyncTriggers() {
 }
 
 /**
+ * Comprueba si la sincronización automática periódica (Time-driven triggers) está activa.
+ * @returns {boolean}
+ */
+function isAutomaticSyncActive() {
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "runScheduledDeltaSync") {
+        return true;
+      }
+    }
+  } catch (e) {}
+  return false;
+}
+
+/**
+ * Alterna (pausa o activa) la sincronización automática.
+ * @returns {boolean} Nuevo estado: true si quedó activo, false si se pausó.
+ */
+function toggleAutomaticSync() {
+  if (isAutomaticSyncActive()) {
+    uninstallSyncTriggers();
+    return false;
+  } else {
+    installSyncTriggers();
+    return true;
+  }
+}
+
+/**
+ * Función interactiva para eliminar de Google Calendar todos los eventos generados por STEL Order.
+ * Util para revertir importaciones erróneas o cambiar de calendario sin dejar duplicados/huérfanos.
+ * @param {number} [daysPast=60]
+ * @param {number} [daysFuture=180]
+ */
+function purgarEventosDeStel(daysPast, daysFuture) {
+  var p = daysPast || 60;
+  var f = daysFuture || 180;
+  Logger.log("Iniciando purga de eventos STEL en ventana [-" + p + "d, +" + f + "d]...");
+  var res = SyncEngine.purgeStelEvents(p, f);
+  Logger.log("==================================================");
+  Logger.log("🧹 PURGA COMPLETADA:");
+  Logger.log("Eventos de Google analizados: " + res.totalScanned);
+  Logger.log("Eventos STEL eliminados: " + res.deleted);
+  Logger.log("==================================================");
+}
+
+/**
+ * Resetea el puntero de última sincronización a null para forzar que la próxima ejecución
+ * verifique y recargue todos los eventos.
+ */
+function resetLastSyncPointer() {
+  Config.setLastSyncUtc(null);
+  Logger.log("🔄 Puntero de última sincronización reseteado. La próxima sincronización será completa.");
+}
+
+/**
  * Función asistente para configurar rápidamente las credenciales desde el editor sin entrar a Propiedades del Proyecto.
  * @param {string} apiKey Clave secreta APIKEY de STEL Order
  * @param {number|string} stelCalendarId ID numérico del calendario en STEL Order

@@ -15,11 +15,7 @@ var SyncEngine = (function () {
    */
   function toStelIsoString(date) {
     if (typeof Utilities !== "undefined" && Utilities.formatDate) {
-      return Utilities.formatDate(
-        date,
-        "Europe/Madrid",
-        "yyyy-MM-dd'T'HH:mm:ss'+0000'",
-      );
+      return Utilities.formatDate(date, "UTC", "yyyy-MM-dd'T'HH:mm:ss'+0000'");
     }
     return date.toISOString().replace(/\.\d{3}Z$/, "+0000");
   }
@@ -75,7 +71,7 @@ var SyncEngine = (function () {
 
     deltaEvents.forEach(function (stelEvent) {
       try {
-        var mapped = EventMapper.toGoogleFormat(stelEvent);
+        var mapped = EventMapper.toGoogleFormat(stelEvent, null, calendarId);
 
         // Ventana de búsqueda local alrededor del evento (±3 días)
         var searchStart = new Date(mapped.startDate);
@@ -94,6 +90,13 @@ var SyncEngine = (function () {
             existingEvents[i].getDescription(),
           );
           if (meta.stelId === mapped.stelId) {
+            if (
+              meta.stelCalendarId &&
+              mapped.stelCalendarId &&
+              String(meta.stelCalendarId) !== String(mapped.stelCalendarId)
+            ) {
+              continue;
+            }
             matchedGoogleEvent = existingEvents[i];
             break;
           }
@@ -197,6 +200,7 @@ var SyncEngine = (function () {
         googleEventsByStelId[meta.stelId] = {
           event: gEvent,
           hash: meta.hash,
+          stelCalendarId: meta.stelCalendarId,
         };
       }
     });
@@ -231,7 +235,7 @@ var SyncEngine = (function () {
       var stelEvent = stelEvents[sIdx];
       if (stelEvent.deleted) continue;
 
-      var mapped = EventMapper.toGoogleFormat(stelEvent);
+      var mapped = EventMapper.toGoogleFormat(stelEvent, null, calendarId);
       activeStelIds[mapped.stelId] = true;
 
       var existing = googleEventsByStelId[mapped.stelId];
@@ -249,10 +253,28 @@ var SyncEngine = (function () {
     }
 
     // 2. Eliminar eventos huérfanos en Google que fueron borrados en STEL
+    // BLINDAJE CRÍTICO: Solo eliminamos eventos si pertenecen al mismo STEL_CALENDAR_ID
+    // (o si no tienen etiqueta de calendario por haber sido creados en versiones anteriores).
+    // Si pertenecen a otro calendario de STEL, ¡NO SE BORRAN!
     Object.keys(googleEventsByStelId).forEach(function (stelId) {
+      var item = googleEventsByStelId[stelId];
+      if (
+        item.stelCalendarId &&
+        String(item.stelCalendarId) !== String(calendarId)
+      ) {
+        AppLogger.debug(
+          TAG,
+          "Respetando evento de otro calendario STEL (" +
+            item.stelCalendarId +
+            "): " +
+            stelId,
+        );
+        return;
+      }
+
       if (!activeStelIds[stelId]) {
         GoogleCalendarClient.deleteEvent(
-          googleEventsByStelId[stelId].event,
+          item.event,
           stelId,
         );
         metrics.deleted++;
@@ -268,8 +290,77 @@ var SyncEngine = (function () {
     return metrics;
   }
 
+  /**
+   * Elimina de Google Calendar los eventos generados por STEL Order en un rango de fechas.
+   * Si se especifica targetStelCalendarId, solo elimina los eventos originados por ese calendario de STEL.
+   * Si no se especifica o es 'all', elimina todos los eventos generados por STEL.
+   * @param {number} [daysPast=60]
+   * @param {number} [daysFuture=180]
+   * @param {number|string} [targetStelCalendarId]
+   * @returns {{deleted: number, totalScanned: number}}
+   */
+  function purgeStelEvents(daysPast, daysFuture, targetStelCalendarId) {
+    var pDays = typeof daysPast === "number" ? daysPast : 60;
+    var fDays = typeof daysFuture === "number" ? daysFuture : 180;
+
+    var now = new Date();
+    var windowStart = new Date(now);
+    windowStart.setDate(now.getDate() - pDays);
+    windowStart.setHours(0, 0, 0, 0);
+
+    var windowEnd = new Date(now);
+    windowEnd.setDate(now.getDate() + fDays);
+    windowEnd.setHours(23, 59, 59, 999);
+
+    AppLogger.info(
+      TAG,
+      "Iniciando purgado de eventos STEL en ventana [-" +
+        pDays +
+        "d, +" +
+        fDays +
+        "d]. Filtro calendario STEL: " +
+        (targetStelCalendarId || "TODOS"),
+    );
+
+    var googleEvents = GoogleCalendarClient.getEventsInWindow(
+      windowStart,
+      windowEnd,
+    );
+    var deletedCount = 0;
+
+    googleEvents.forEach(function (gEvent) {
+      var meta = EventMapper.extractMetadata(gEvent.getDescription());
+      if (meta.isStelSync) {
+        if (
+          !targetStelCalendarId ||
+          targetStelCalendarId === "all" ||
+          !meta.stelCalendarId ||
+          String(meta.stelCalendarId) === String(targetStelCalendarId)
+        ) {
+          GoogleCalendarClient.deleteEvent(gEvent, meta.stelId);
+          deletedCount++;
+        }
+      }
+    });
+
+    AppLogger.info(
+      TAG,
+      "Purgado finalizado. Total eventos STEL eliminados: " +
+        deletedCount +
+        " de " +
+        googleEvents.length +
+        " eventos revisados.",
+    );
+
+    return {
+      deleted: deletedCount,
+      totalScanned: googleEvents.length,
+    };
+  }
+
   return {
     runDeltaSync: runDeltaSync,
     runFullReconciliation: runFullReconciliation,
+    purgeStelEvents: purgeStelEvents,
   };
 })();
