@@ -293,15 +293,17 @@ var SyncEngine = (function () {
   /**
    * Elimina de Google Calendar los eventos generados por STEL Order en un rango de fechas.
    * Si se especifica targetStelCalendarId, solo elimina los eventos originados por ese calendario de STEL.
-   * Si no se especifica o es 'all', elimina todos los eventos generados por STEL.
+   * Incluye control preventivo de tiempo para evitar exceder el límite de Apps Script.
    * @param {number} [daysPast=60]
    * @param {number} [daysFuture=180]
    * @param {number|string} [targetStelCalendarId]
-   * @returns {{deleted: number, totalScanned: number}}
+   * @param {number} [maxExecutionMs=240000] Límite preventivo de tiempo en milisegundos (default: 4 min)
+   * @returns {{deleted: number, totalScanned: number, hasMore: boolean}}
    */
-  function purgeStelEvents(daysPast, daysFuture, targetStelCalendarId) {
+  function purgeStelEvents(daysPast, daysFuture, targetStelCalendarId, maxExecutionMs) {
     var pDays = typeof daysPast === "number" ? daysPast : 60;
     var fDays = typeof daysFuture === "number" ? daysFuture : 180;
+    var budgetMs = typeof maxExecutionMs === "number" ? maxExecutionMs : 240000;
 
     var now = new Date();
     var windowStart = new Date(now);
@@ -327,8 +329,24 @@ var SyncEngine = (function () {
       windowEnd,
     );
     var deletedCount = 0;
+    var startTime = Date.now();
+    var hasMore = false;
 
-    googleEvents.forEach(function (gEvent) {
+    for (var i = 0; i < googleEvents.length; i++) {
+      if (Date.now() - startTime > budgetMs) {
+        AppLogger.warn(
+          TAG,
+          "Límite de tiempo preventivo alcanzado durante el purgado (" +
+            deletedCount +
+            " eliminados de " +
+            i +
+            " examinados). Se continuará en el siguiente lote.",
+        );
+        hasMore = true;
+        break;
+      }
+
+      var gEvent = googleEvents[i];
       var meta = EventMapper.extractMetadata(gEvent.getDescription());
       if (meta.isStelSync) {
         if (
@@ -341,20 +359,20 @@ var SyncEngine = (function () {
           deletedCount++;
         }
       }
-    });
+    }
 
     AppLogger.info(
       TAG,
-      "Purgado finalizado. Total eventos STEL eliminados: " +
+      "Lote de purgado finalizado. Total eventos STEL eliminados en esta pasada: " +
         deletedCount +
-        " de " +
-        googleEvents.length +
-        " eventos revisados.",
+        ". Quedan pendientes: " +
+        (hasMore ? "SÍ" : "NO"),
     );
 
     return {
       deleted: deletedCount,
       totalScanned: googleEvents.length,
+      hasMore: hasMore,
     };
   }
 

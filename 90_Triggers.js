@@ -75,6 +75,61 @@ function runOneTimeReconciliation() {
 }
 
 /**
+ * Tarea en segundo plano para purga masiva lanzada desde la interfaz de usuario con repetidor automático.
+ * Dispone de hasta 6 minutos por ciclo y, si aún quedan eventos por borrar,
+ * se auto-reprograma de inmediato para continuar sin que el usuario tenga que hacer nada.
+ */
+function runOneTimePurge() {
+  AppLogger.info(
+    "Trigger",
+    "Iniciando purga de eventos STEL en segundo plano con repetidor...",
+  );
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "runOneTimePurge") {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+  } catch (cleanErr) {
+    AppLogger.warn(
+      "Trigger",
+      "Aviso al limpiar trigger temporal de purga: " + cleanErr.message,
+    );
+  }
+
+  try {
+    // Purgar de -60 a +180 días con presupuesto de seguridad de 4 minutos (240.000 ms)
+    var res = SyncEngine.purgeStelEvents(60, 180, null, 240000);
+    AppLogger.info("Trigger", "Lote de purga en segundo plano finalizado.", res);
+
+    if (res.hasMore) {
+      AppLogger.info(
+        "Trigger",
+        "Aún quedan eventos pendientes (" +
+          res.deleted +
+          " borrados en esta pasada). Auto-programando siguiente lote de purga...",
+      );
+      ScriptApp.newTrigger("runOneTimePurge")
+        .timeBased()
+        .after(1000)
+        .create();
+    } else {
+      Config.setLastSyncUtc(null);
+      AppLogger.info(
+        "Trigger",
+        "🎉 Purga masiva completada al 100%. Puntero de sincronización reseteado.",
+      );
+    }
+  } catch (err) {
+    AppLogger.error(
+      "Trigger",
+      "Fallo en purga en segundo plano: " + err.message,
+    );
+  }
+}
+
+/**
  * Ejecución manual interactiva desde el editor de Apps Script.
  */
 function runManualSync() {
@@ -197,12 +252,16 @@ function purgarEventosDeStel(daysPast, daysFuture) {
   var p = daysPast || 60;
   var f = daysFuture || 180;
   Logger.log("Iniciando purga de eventos STEL en ventana [-" + p + "d, +" + f + "d]...");
-  var res = SyncEngine.purgeStelEvents(p, f);
+  var res = SyncEngine.purgeStelEvents(p, f, null, 240000);
   Logger.log("==================================================");
-  Logger.log("🧹 PURGA COMPLETADA:");
+  Logger.log("🧹 PURGA COMPLETADA (Lote actual):");
   Logger.log("Eventos de Google analizados: " + res.totalScanned);
   Logger.log("Eventos STEL eliminados: " + res.deleted);
+  Logger.log("¿Quedan más eventos pendientes?: " + (res.hasMore ? "SÍ (ejecuta runOneTimePurge para completar en segundo plano)" : "NO, todo limpio"));
   Logger.log("==================================================");
+  if (!res.hasMore) {
+    Config.setLastSyncUtc(null);
+  }
 }
 
 /**
